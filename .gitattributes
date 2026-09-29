@@ -1,0 +1,1 @@
+models/YOLOv10x_gestures.pt filter=lfs diff=lfs merge=lfs -text
