@@ -1,28 +1,29 @@
 """Gestura startup confirmation UI."""
 
 from pathlib import Path
-import sys
-import launcher_state
 
-from PySide6.QtCore import Qt, QEventLoop
-from PySide6.QtGui import QPixmap
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QPixmap, QIcon
 from PySide6.QtWidgets import (
-    QApplication,
     QMainWindow,
     QWidget,
     QLabel,
     QPushButton,
     QVBoxLayout,
     QHBoxLayout,
-    QFrame,
+    QFrame
 )
 
 
 class StartupUI(QMainWindow):
+    
+    start_requested = Signal()
+    pause_requested = Signal()
 
     def __init__(self):
         super().__init__()
-        self.result = None
+
         # ==========================================================
         # Assets folder
         # ==========================================================
@@ -65,27 +66,21 @@ class StartupUI(QMainWindow):
         # Logo
         # ==========================================================
 
-        logo = QLabel()
+        logo_label = QLabel()
+       
 
         logo_path = self.assets_dir / "gestura_logo.png"
 
-        pixmap = QPixmap(str(logo_path))
+        if logo_path.exists():
+            self.setWindowIcon(QIcon(str(logo_path)))
+        if logo_path.exists():
+            pixmap = QPixmap(str(logo_path))
+            pixmap = pixmap.scaled(150,150)
+            logo_label.setPixmap(pixmap)
+        logo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        main_layout.addWidget(logo_label)
 
-        if pixmap.isNull():
-            print(f"ERROR: Could not load logo: {logo_path}")
-        else:
-            pixmap = pixmap.scaled(
-                150,
-                120,
-                Qt.KeepAspectRatio,
-                Qt.SmoothTransformation
-            )
-
-            logo.setPixmap(pixmap)
-
-        logo.setAlignment(Qt.AlignCenter)
-
-        main_layout.addWidget(logo)
+        
 
         # ==========================================================
         # Title
@@ -93,7 +88,7 @@ class StartupUI(QMainWindow):
 
         title = QLabel("GESTURA")
 
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         title.setStyleSheet("""
             QLabel {
@@ -114,7 +109,7 @@ class StartupUI(QMainWindow):
             "Vision-Based Gesture and Gaze Interaction System"
         )
 
-        subtitle.setAlignment(Qt.AlignCenter)
+        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         subtitle.setStyleSheet("""
             QLabel {
@@ -263,7 +258,7 @@ class StartupUI(QMainWindow):
             "Use your hand gestures and eye gaze to control your computer."
         )
 
-        description.setAlignment(Qt.AlignCenter)
+        description.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         description.setStyleSheet("""
             QLabel {
@@ -483,40 +478,23 @@ class StartupUI(QMainWindow):
     def start_gestura(self):
 
         print("Starting Gestura...")
-        print("Changing state Loading from startup ")
-        self.result = True
+        self.start_requested.emit()
+        
         self.close()
         
     def pause_gestura(self):
         print("Pausing Gestura....")
-        print("changing state paused from startup")
-        # self.showMinimized()
-        self.result = False
-        self.showMinimized()
+        self.pause_requested.emit()
+        self.close()
         
-    def run(self):
+    def show_startup(self):
+
         self.show()
-
-        loop = QEventLoop()
-
-        self.start_button.clicked.connect(loop.quit)
-        self.pause_button.clicked.connect(loop.quit)
-
-        loop.exec()
-
-        return self.result
+        self.raise_()
+        self.activateWindow()
 
 
 # ==============================================================
 # Application
 # ==============================================================
 
-if __name__ == "__main__":
-
-    app = QApplication(sys.argv)
-
-    window = StartupUI()
-
-    window.show()
-
-    sys.exit(app.exec())
