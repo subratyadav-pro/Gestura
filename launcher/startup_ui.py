@@ -24,22 +24,22 @@ class StartupUI(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        # ==========================================================
+        
         # Assets folder
-        # ==========================================================
+        
 
         self.assets_dir = Path(__file__).resolve().parent / "assets"
 
-        # ==========================================================
+        
         # Window
-        # ==========================================================
+        
 
         self.setWindowTitle("Gestura")
         self.resize(1000, 700)
 
-        # ==========================================================
+        
         # Main widget
-        # ==========================================================
+        
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -62,9 +62,9 @@ class StartupUI(QMainWindow):
 
         main_layout.setSpacing(0)
 
-        # ==========================================================
+        
         # Logo
-        # ==========================================================
+        
 
         logo_label = QLabel()
        
@@ -82,9 +82,9 @@ class StartupUI(QMainWindow):
 
         
 
-        # ==========================================================
+        
         # Title
-        # ==========================================================
+        
 
         title = QLabel("GESTURA")
 
@@ -101,9 +101,9 @@ class StartupUI(QMainWindow):
 
         main_layout.addWidget(title)
 
-        # ==========================================================
+        
         # Subtitle
-        # ==========================================================
+        
 
         subtitle = QLabel(
             "Vision-Based Gesture and Gaze Interaction System"
@@ -122,17 +122,17 @@ class StartupUI(QMainWindow):
 
         main_layout.addSpacing(35)
 
-        # ==========================================================
+        
         # Features
-        # ==========================================================
+        
 
         features_layout = QHBoxLayout()
 
         features_layout.setSpacing(40)
 
-        # ----------------------------------------------------------
+        
         # Hand Gesture
-        # ----------------------------------------------------------
+        
 
         hand = self.create_feature(
             self.assets_dir / "hand_gesture.png",
@@ -140,9 +140,9 @@ class StartupUI(QMainWindow):
             "Control"
         )
 
-        # ----------------------------------------------------------
+        
         # Eye Gaze
-        # ----------------------------------------------------------
+        
 
         eye = self.create_eye_feature(
             self.assets_dir / "eye_gaze.png",
@@ -150,9 +150,9 @@ class StartupUI(QMainWindow):
             "Interaction"
         )
 
-        # ----------------------------------------------------------
+        
         # Mouse Control
-        # ----------------------------------------------------------
+        
 
         mouse = self.create_feature(
             self.assets_dir / "mouse_control.png",
@@ -160,15 +160,15 @@ class StartupUI(QMainWindow):
             "Mouse Control"
         )
 
-        # ----------------------------------------------------------
+        
         # Add hand
-        # ----------------------------------------------------------
+        
 
         features_layout.addWidget(hand)
 
-        # ----------------------------------------------------------
+        
         # Separator 1
-        # ----------------------------------------------------------
+        
 
         separator1 = QFrame()
 
@@ -182,15 +182,15 @@ class StartupUI(QMainWindow):
 
         features_layout.addWidget(separator1)
 
-        # ----------------------------------------------------------
+        
         # Add eye
-        # ----------------------------------------------------------
+        
 
         features_layout.addWidget(eye)
 
-        # ----------------------------------------------------------
+        
         # Separator 2
-        # ----------------------------------------------------------
+        
 
         separator2 = QFrame()
 
@@ -204,9 +204,9 @@ class StartupUI(QMainWindow):
 
         features_layout.addWidget(separator2)
 
-        # ----------------------------------------------------------
+        
         # Add mouse
-        # ----------------------------------------------------------
+        
 
         features_layout.addWidget(mouse)
 
@@ -214,9 +214,9 @@ class StartupUI(QMainWindow):
 
         main_layout.addSpacing(35)
 
-        # ==========================================================
+        
         # Horizontal separator
-        # ==========================================================
+        
 
         line = QFrame()
 
@@ -232,9 +232,9 @@ class StartupUI(QMainWindow):
 
         main_layout.addSpacing(30)
 
-        # ==========================================================
+        
         # Question
-        # ==========================================================
+        
 
         question = QLabel("Start Gestura?")
 
@@ -250,9 +250,9 @@ class StartupUI(QMainWindow):
 
         main_layout.addWidget(question)
 
-        # ==========================================================
+        
         # Description
-        # ==========================================================
+        
 
         description = QLabel(
             "Use your hand gestures and eye gaze to control your computer."
@@ -271,17 +271,17 @@ class StartupUI(QMainWindow):
 
         main_layout.addSpacing(25)
 
-        # ==========================================================
+        
         # Buttons
-        # ==========================================================
+        
 
         buttons_layout = QHBoxLayout()
 
         buttons_layout.setSpacing(25)
 
-        # ----------------------------------------------------------
+        
         # Start button
-        # ----------------------------------------------------------
+        
 
         self.start_button = QPushButton("▶   Start Gestura")
 
@@ -310,9 +310,9 @@ class StartupUI(QMainWindow):
 
         self.start_button.clicked.connect(self.start_gestura)
 
-        # ----------------------------------------------------------
+        
         # Close button
-        # ----------------------------------------------------------
+        
 
         self.pause_button = QPushButton("◷   Not Now")
 
@@ -341,9 +341,9 @@ class StartupUI(QMainWindow):
 
         self.pause_button.clicked.connect(self.pause_gestura)
 
-        # ----------------------------------------------------------
+        
         # Add buttons
-        # ----------------------------------------------------------
+        
 
         buttons_layout.addStretch()
 
@@ -357,9 +357,9 @@ class StartupUI(QMainWindow):
         # Push everything toward the top
         main_layout.addStretch()
 
-    # ==============================================================
+   
     # Feature Widget
-    # ==============================================================
+   
 
     def create_feature(self, image_path, line1, line2):
 
@@ -367,11 +367,11 @@ class StartupUI(QMainWindow):
 
         layout = QVBoxLayout(widget)
 
-        layout.setAlignment(Qt.AlignCenter)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        # ----------------------------------------------------------
+        
         # Icon
-        # ----------------------------------------------------------
+        
 
         icon = QLabel()
 
@@ -389,19 +389,19 @@ class StartupUI(QMainWindow):
 
             icon.setPixmap(pixmap)
 
-        icon.setAlignment(Qt.AlignCenter)
+        icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         layout.addWidget(icon)
 
-        # ----------------------------------------------------------
+        
         # Text
-        # ----------------------------------------------------------
+        
 
         text = QLabel(
             f"{line1}\n{line2}"
         )
 
-        text.setAlignment(Qt.AlignCenter)
+        text.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         text.setStyleSheet("""
             QLabel {
@@ -414,9 +414,9 @@ class StartupUI(QMainWindow):
 
         return widget
 
-    # ==============================================================
+    
     # Eye Feature
-    # ==============================================================
+    
 
     def create_eye_feature(self, image_path, line1, line2):
 
@@ -424,11 +424,11 @@ class StartupUI(QMainWindow):
 
         layout = QVBoxLayout(widget)
 
-        layout.setAlignment(Qt.AlignCenter)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        # ----------------------------------------------------------
+        
         # Eye icon
-        # ----------------------------------------------------------
+        
 
         eye = QLabel()
 
@@ -446,19 +446,19 @@ class StartupUI(QMainWindow):
 
             eye.setPixmap(pixmap)
 
-        eye.setAlignment(Qt.AlignCenter)
+        eye.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         layout.addWidget(eye)
 
-        # ----------------------------------------------------------
+        
         # Text
-        # ----------------------------------------------------------
+        
 
         text = QLabel(
             f"{line1}\n{line2}"
         )
 
-        text.setAlignment(Qt.AlignCenter)
+        text.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         text.setStyleSheet("""
             QLabel {
@@ -471,9 +471,9 @@ class StartupUI(QMainWindow):
 
         return widget
 
-    # ==============================================================
+
     # Start Gestura
-    # ==============================================================
+
 
     def start_gestura(self):
 
@@ -492,9 +492,4 @@ class StartupUI(QMainWindow):
         self.show()
         self.raise_()
         self.activateWindow()
-
-
-# ==============================================================
-# Application
-# ==============================================================
 
