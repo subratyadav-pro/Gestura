@@ -11,7 +11,7 @@ class LauncherState(Enum):
     CLOSED = auto()
     
 
-current_state = LauncherState.STARTUP
+current_state = LauncherState.CLOSED
 
 def set_state(new_state: LauncherState):
     

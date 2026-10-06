@@ -69,3 +69,9 @@ frontend/public/sprites/cache/
 gest/
 ~$stura_SRS.docx
 pyside6Tutorial/
+mediapipe tutorial/
+gesture_lock/
+test_images/
+test_model.py
+testfolder/
+yolo11n-pose.pt

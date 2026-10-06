@@ -12,7 +12,7 @@ class ApplicationState(Enum):
     
 
 
-current_state = ApplicationState.LOADING
+current_state = ApplicationState.CLOSED
 
 def set_state(new_state: ApplicationState):
     
