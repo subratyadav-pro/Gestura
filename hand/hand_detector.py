@@ -25,7 +25,7 @@ class HandDetector:
     def detect(self, frame):
         self.frame = frame
         self.frame = cv2.cvtColor(self.frame, cv2.COLOR_BGR2RGB)
-        self.result = self.hands(self.frame)
+        self.result = self.hands.process(self.frame)
         
         
         
