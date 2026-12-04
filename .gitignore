@@ -75,3 +75,6 @@ test_images/
 test_model.py
 testfolder/
 yolo11n-pose.pt
+Gestura_Development_Plan.docx
+Gestura_Development_Plan.pdf
+~$*.docx
