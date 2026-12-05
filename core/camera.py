@@ -16,26 +16,30 @@ class CameraModule(BaseModule):
     def open(self):
         if self.is_opened():
             return True
-        else:
+        if self.camera is not None:
+            self.release()
+
+        
+        self.camera = cv2.VideoCapture(0)
+        
+        if not self.is_opened():
+            print("Camera is not opened ,")
+            self.release()
+            return False
             
-            self.camera = cv2.VideoCapture(0)
-            if not self.is_opened():
-                print("Camera is not opened ,")
-                self.release()
-                return False
-            return True
+        return True
                 
 
 
     def read(self):
-        if self.camera is None:
-            return False
+        if not self.is_opened():
+            return False , None
         ret , frame = self.camera.read()
         return ret, frame
 
     def release(self):
         if self.camera is None:
-            return False
+            return True
         self.camera.release()
         self.camera = None
                
