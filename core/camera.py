@@ -1,16 +1,31 @@
 """Webcam management."""
 import cv2
+from core.base_module import BaseModule
 
-class CameraModule:
+class CameraModule(BaseModule):
     def __init__(self):
         self.camera  = None
 
+    def initialize(self):
+        return  self.open()
+        
+    
+    def cleanup(self) :
+        return self.release()
+        
     def open(self):
-        self.camera = cv2.VideoCapture(0)
-        if not self.camera.isOpened():
-            print("Camera is not opened , it is used by other app")
-            return False
-        return True
+        if self.is_opened():
+            return True
+        else:
+            
+            self.camera = cv2.VideoCapture(0)
+            if not self.is_opened():
+                print("Camera is not opened ,")
+                self.release()
+                return False
+            return True
+                
+
 
     def read(self):
         if self.camera is None:

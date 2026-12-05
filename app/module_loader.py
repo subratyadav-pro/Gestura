@@ -17,6 +17,21 @@ class ModuleLoader:
         
 
         
+    def unload_modules(self):
+        keys = reversed(list(self.loaded_modules.keys()))
+        success = True
+        for key in keys:
+            value = self.loaded_modules[key]
+            
+            try:
+                value.cleanup()
+                del self.loaded_modules[key]
+            except Exception as e:
+                print(e)
+                success = False
+        return success
+            
+            
 
     def register_module(self, name , module):
         self.module_registry[name] = module
