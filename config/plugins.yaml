@@ -1,0 +1,36 @@
+# manifests_dir: "plugins/manifests"
+# auto_discover: true
+# strict_dependencies: true
+
+# enabled_plugins:
+#   - camera
+#   - hand
+#   - overlay
+
+# disabled_plugins: []
+
+# mode_plugins:
+#   HAND_GESTURE:
+#     - camera
+#     - hand
+#     - overlay
+#   VIRTUAL_MOUSE:
+#     - camera
+#     - hand
+#     - overlay
+#   GESTURE_COMMAND:
+#     - camera
+#     - hand
+#     - overlay
+#   EYE_GAZE:
+#     - camera
+#     - overlay
+#   SMART_SCREEN:
+#     - camera
+#     - overlay
+#   COMBINED:
+#     - camera
+#     - hand
+#     - overlay
+
+# overrides: {}
