@@ -1,4 +1,61 @@
-# """Central registry storing discovered and manually registered plugins."""
+"""Central registry storing discovered and manually registered plugins."""
+from plugins.plugin_metadata import PluginMetadata
+
+class PluginRegistry:
+    """In-memory registry of validated plugin metadata."""
+    def __init__(self) -> None:
+        self._plugins: dict[str, PluginMetadata] = {}
+    def register(self, metadata: PluginMetadata) -> None:
+        if not isinstance(metadata, PluginMetadata):
+            raise TypeError("Expected a PluginMetadata instance")
+        if metadata.plugin_id in self._plugins:
+            raise ValueError(f"Plugin '{metadata.plugin_id}' is already registered")
+        
+        self._plugins[metadata.plugin_id] = metadata
+    
+    def unregister(self, plugin_id: str) -> None:
+        if not isinstance(plugin_id, str):
+            raise TypeError(f"{plugin_id} should be a string ")
+        if plugin_id not in self._plugins:
+            raise KeyError(f"Plugin '{plugin_id}' is not registered")
+        del self._plugins[plugin_id]
+    
+    def get(self, plugin_id: str) -> PluginMetadata:
+        if not isinstance(plugin_id, str):
+            raise TypeError(f"{plugin_id} should be string ")
+        if plugin_id not in self._plugins:
+            raise KeyError(f"Plugin '{plugin_id}' is not registered")
+        return self._plugins[plugin_id]
+    
+    def contains(self, plugin_id: str) -> bool:
+        if not isinstance(plugin_id, str):
+            raise TypeError(f"{plugin_id} should be string ")
+        return plugin_id in self._plugins
+    
+    def get_all(self) -> tuple[PluginMetadata, ...]:
+        return tuple(self._plugins.values())
+    
+    def find_by_capability(self, capability: str) -> tuple[PluginMetadata, ...]:
+        if not isinstance(capability, str):
+            raise TypeError(f"{capability} should be in string ")
+        
+        if not  capability.strip():
+            raise ValueError(f"{capability} should not be empty")
+        matching_metadata_list : list[PluginMetadata] =[]
+        for metadata in self._plugins.values():
+            if capability in metadata.capabilities:
+                matching_metadata_list.append(metadata)
+        
+        return tuple(matching_metadata_list)
+            
+
+    def count (self) ->int :
+        return len(self._plugins)
+
+        
+
+
+
 
 # from typing import Callable
 
