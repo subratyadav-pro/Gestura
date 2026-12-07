@@ -1,4 +1,74 @@
-# """High-level coordinator for plugin discovery, dependencies, and lifecycle."""
+"""High-level coordinator for plugin discovery, dependency resolution, and factory preparation."""
+
+from collections.abc import Callable
+from core.base_module import BaseModule
+from plugins.plugin_metadata import PluginMetadata
+from plugins.plugin_registry import PluginRegistry
+from plugins.plugin_discovery import PluginDiscovery
+from plugins.dependency_resolver import DependencyResolver
+from plugins.plugin_loader import PluginLoader
+
+class PluginManager:
+    def __init__(self, registry: PluginRegistry, discovery: PluginDiscovery, resolver: DependencyResolver, loader:PluginLoader) -> None:
+        if not isinstance(registry, PluginRegistry):
+            raise TypeError(f"{registry} should be {PluginRegistry}")
+        if not isinstance(discovery, PluginDiscovery):
+            raise TypeError(f"{discovery} should be {PluginDiscovery}")
+        if not isinstance(resolver, DependencyResolver):
+            raise TypeError(f"{resolver} should be {DependencyResolver}")
+        if not isinstance(loader, PluginLoader):
+            raise TypeError(f"{loader} should be {PluginLoader}")
+        if resolver._registry is not registry:
+            raise ValueError("DependencyResolver must use the same PluginRegistry instance")
+        self._registry = registry
+        self._discovery = discovery
+        self._loader = loader
+        self._resolver = resolver
+        
+    def discover_plugins(self) -> tuple[PluginMetadata, ...]:
+        returned_metadata = self._discovery.discover_and_register(self._registry)
+        return returned_metadata
+    
+    def get_plugin(self, plugin_id: str) -> PluginMetadata:
+        metadata = self._registry.get(plugin_id)
+        return metadata
+
+    def get_all_plugins(self) -> tuple[PluginMetadata, ...]:
+        return tuple(self._registry.get_all())
+    
+    def has_plugin(self, plugin_id: str) -> bool:
+        return self._registry.contains(plugin_id)
+    
+    def find_by_capability(self, capability: str) -> tuple[PluginMetadata, ...]:
+        return tuple(self._registry.find_by_capability(capability))
+
+    def resolve_plugins(self, plugin_ids: tuple[str, ...]) -> tuple[str, ...]:
+        return self._resolver.resolve(plugin_ids)
+    
+    def validate_plugins(self, plugin_ids: tuple[str, ...]) -> None:
+        loading_order = self.resolve_plugins(plugin_ids)
+        for plugin_id in loading_order:
+            metadata = self.get_plugin(plugin_id)
+            self._loader.validate_compatibility(metadata)
+        
+    def load_plugin_factory(self, plugin_id: str) -> Callable[[], BaseModule]:
+        metadata = self.get_plugin(plugin_id)
+        factory = self._loader.load_factory(metadata)
+        return factory
+    def prepare_plugins(self, plugin_ids: tuple[str, ...]) -> dict[str, Callable[[], BaseModule]]:
+        loading_order = self.resolve_plugins(plugin_ids)
+        prepared_factories  : dict[str, Callable[[], BaseModule]] = {}
+        for plugin_id in loading_order:
+            metadata = self.get_plugin(plugin_id)
+            self._loader.validate_compatibility(metadata)
+        for plugin_id in loading_order:
+            factory = self.load_plugin_factory(plugin_id)
+            prepared_factories[plugin_id] = factory
+        return prepared_factories
+    
+    def get_cleanup_order(self, plugin_ids: tuple[str, ...]) -> tuple[str, ...]:
+        return self._resolver.get_cleanup_order(plugin_ids)
+
 
 # from pathlib import Path
 # from typing import Any, Callable
