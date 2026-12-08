@@ -8,22 +8,33 @@ class LauncherState(Enum):
     LOADING = auto()
     PAUSED = auto()
     ACTIVE = auto()
+    STOPPING = auto()
+    ERROR = auto()
     CLOSED = auto()
-    
+
 
 current_state = LauncherState.CLOSED
 
-def set_state(new_state: LauncherState):
-    
+
+def set_state(new_state: LauncherState) -> LauncherState:
+
     global current_state
-    print(f"Changing state {current_state.name} -> {new_state.name} from launcher_state")
-    
-    current_state = new_state
-    print(f" currrent state is {current_state} == new state is {new_state} from launcher_state")
+
+    if not isinstance(new_state, LauncherState):
+        raise TypeError("Invalid launcher state")
+
+    if current_state is not new_state:
+
+        print(
+            f"Launcher state: "
+            f"{current_state.name} -> {new_state.name}"
+        )
+
+        current_state = new_state
+
     return current_state
 
-def get_state():
+
+def get_state() -> LauncherState:
     return current_state
-    
-    
     
