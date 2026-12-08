@@ -2,6 +2,9 @@
 
 from pathlib import Path
 from collections.abc import Callable
+from threading import Event
+from typing import TYPE_CHECKING
+
 from app import lifecycle, module_loader
 from app.application_state import get_state, ApplicationState
 from app.mode import GesturaMode
@@ -14,24 +17,72 @@ from plugins.dependency_resolver import DependencyResolver
 from plugins.plugin_loader import PluginLoader
 from plugins.plugin_manager import PluginManager
 
+if TYPE_CHECKING:
+    from core.frame_buffer import LatestFrameBuffer
+
+
+class StartupCancelled(Exception):
+    """Application startup cancellation."""
+    pass
+
 
 class GesturaApplication:
 
-    def __init__(self, mode: GesturaMode) -> None:
+    def __init__(self, mode: GesturaMode, frame_buffer: "LatestFrameBuffer | None" = None, stop_event: Event | None = None, on_activated: Callable[[], None] | None = None) -> None:
+
         if not isinstance(mode, GesturaMode):
             raise TypeError("Mode should be GesturaMode")
+
+        if frame_buffer is not None:
+            from core.frame_buffer import LatestFrameBuffer
+
+            if not isinstance(frame_buffer, LatestFrameBuffer):
+                raise TypeError("Invalid frame buffer")
+
+        if stop_event is not None and not isinstance(stop_event, Event):
+            raise TypeError("Invalid stop event")
+
+        if on_activated is not None and not callable(on_activated):
+            raise TypeError("Activation callback should be callable")
 
         self.mode = mode
         self.lifecycle_manager = lifecycle.ApplicationLifecycle()
         self.module_manager = module_loader.ModuleLoader()
+
         self.plugin_config = None
         self.plugin_manager = None
         self.modules: dict[str, BaseModule] = {}
+
         self.frame_processor = None
         self.vision_engine = None
 
+        self._frame_buffer = frame_buffer
+        self._owns_stop_event = stop_event is None
+        self._stop_event = stop_event if stop_event is not None else Event()
+        self._on_activated = on_activated
+
+
+    def is_stop_requested(self) -> bool:
+        return self._stop_event.is_set()
+
+
+    def request_stop(self) -> bool:
+        self._stop_event.set()
+        return True
+
+
+    def _check_cancellation(self) -> None:
+        if self.is_stop_requested():
+            raise StartupCancelled("Application startup cancelled")
+
+
+    def _notify_activation(self) -> None:
+        if self._on_activated is not None:
+            self._on_activated()
+
 
     def _initialize_plugin_system(self) -> None:
+
         project_root = Path(__file__).resolve().parents[1]
 
         config = PluginConfig(project_root / "config" / "plugins.yaml")
@@ -72,6 +123,16 @@ class GesturaApplication:
 
         factories = self.plugin_manager.prepare_plugins(required_plugins)
 
+        if self._frame_buffer is not None:
+
+            if "overlay" not in factories:
+                raise RuntimeError("Overlay plugin is missing")
+
+            overlay_factory = factories["overlay"]
+            frame_buffer = self._frame_buffer
+
+            factories["overlay"] = lambda: overlay_factory(frame_buffer=frame_buffer)
+
         return factories, dependencies
 
 
@@ -96,7 +157,8 @@ class GesturaApplication:
             cursor_controller = CursorMovement()
 
         frame_processor = FrameProcessor(self.mode, hand_detector, landmark_tracker, cursor_controller, overlay)
-        vision_engine = VisionEngine(camera, frame_processor, overlay)
+
+        vision_engine = VisionEngine(camera, frame_processor, overlay, self._stop_event)
 
         self.frame_processor = frame_processor
         self.vision_engine = vision_engine
@@ -117,9 +179,15 @@ class GesturaApplication:
             return False
 
         try:
+            self._check_cancellation()
+
             self._initialize_plugin_system()
 
+            self._check_cancellation()
+
             factories, dependencies = self._prepare_loading_plan()
+
+            self._check_cancellation()
 
             loaded_modules = self.module_manager.load_modules(factories, dependencies)
 
@@ -128,16 +196,23 @@ class GesturaApplication:
 
             self.modules = loaded_modules
 
+            self._check_cancellation()
+
             self._initialize_runtime()
+
+            self._check_cancellation()
 
             print("Application initialized successfully")
             return True
 
+        except StartupCancelled:
+            print("Application initialization cancelled")
+            self.cleanup()
+            return False
+
         except Exception as e:
             print(f"Application initialization failed: {e}")
-
             self.cleanup()
-
             return False
 
 
@@ -145,6 +220,13 @@ class GesturaApplication:
 
         if self.module_manager.has_loaded_modules():
             print("Previous module resources are still retained")
+            return False
+
+        if self._owns_stop_event and get_state() is ApplicationState.CLOSED:
+            self._stop_event.clear()
+
+        if self.is_stop_requested():
+            print("Application start cancelled")
             return False
 
         print("Gestura is starting its loading phase...")
@@ -156,15 +238,27 @@ class GesturaApplication:
         run_result = False
 
         try:
+            self._check_cancellation()
+
             if not self.initialize():
+                self._check_cancellation()
                 raise RuntimeError("Application initialization failed")
+
+            self._check_cancellation()
 
             if not self.lifecycle_manager.activate():
                 raise RuntimeError("Application activation failed")
 
+            self._check_cancellation()
+
+            self._notify_activation()
+
             print(f"Application state: {get_state()}")
 
             run_result = self.run()
+
+        except StartupCancelled:
+            print("Application startup cancelled")
 
         except Exception as e:
             print(f"Application startup failed: {e}")
@@ -185,6 +279,9 @@ class GesturaApplication:
             print("VisionEngine is not initialized")
             return False
 
+        if self.is_stop_requested():
+            return False
+
         try:
             return self.vision_engine.start() is True
 
@@ -197,8 +294,11 @@ class GesturaApplication:
 
         try:
             if self.vision_engine is not None:
+
                 if self.vision_engine.is_running():
+                    self.request_stop()
                     self.vision_engine.stop()
+
                     print("Cleanup deferred until VisionEngine exits")
                     return False
 
@@ -213,6 +313,9 @@ class GesturaApplication:
                 print("Some module resources could not be released")
                 return False
 
+            if self._frame_buffer is not None:
+                self._frame_buffer.clear()
+
             self.plugin_manager = None
             self.plugin_config = None
 
@@ -221,16 +324,21 @@ class GesturaApplication:
 
         except Exception as e:
             self.modules = self.module_manager.get_loaded_modules()
+
             print(f"Application cleanup failed: {e}")
             return False
 
 
     def stop(self) -> bool:
 
+        self.request_stop()
+
         try:
             if self.vision_engine is not None:
+
                 if self.vision_engine.is_running():
                     self.vision_engine.stop()
+
                     print("VisionEngine stop requested")
                     return False
 

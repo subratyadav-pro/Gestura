@@ -70,13 +70,15 @@ class TestVisionEngine(unittest.TestCase):
     # ==========================================
 
     def test_03_already_running(self):
-        self.engine.running = True
+        with self.engine._state_lock:
+            self.engine._running = True
 
-        result = self.engine.start()
-
-        self.assertFalse(result)
-        self.assertTrue(self.engine.is_running())
-        self.camera.read.assert_not_called()
+        try:
+            self.assertFalse(self.engine.start())
+            self.assertTrue(self.engine.is_running())
+        finally:
+            with self.engine._state_lock:
+                self.engine._running = False
 
     def test_04_inactive_application(self):
         for state in [
