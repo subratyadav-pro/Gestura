@@ -1,188 +1,258 @@
 """Main application controller."""
+
+from pathlib import Path
+from collections.abc import Callable
 from app import lifecycle, module_loader
-import  app.application_state 
-from core import camera
-import cv2
+from app.application_state import get_state, ApplicationState
+from app.mode import GesturaMode
+from core.base_module import BaseModule
+
+from plugins.plugin_config import PluginConfig
+from plugins.plugin_registry import PluginRegistry
+from plugins.plugin_discovery import PluginDiscovery
+from plugins.dependency_resolver import DependencyResolver
+from plugins.plugin_loader import PluginLoader
+from plugins.plugin_manager import PluginManager
+
 
 class GesturaApplication:
-    
-    def __init__(self, mode):
-        self.mode = mode
-        self.lifecycle_manager= lifecycle.ApplicationLifecycle()
-        
-        self.module_manager = module_loader.ModuleLoader()
-        self.modules = {}
-        self.running = False
-        
-    def cleanup(self):
-        self.running = False
-        try:
-            self.unload_result = self.module_manager.unload_modules()
-            if not self.unload_result:
-                print("Cleanup is failed.")
-                return False
-                 
-            self.modules.clear()
-            return True
-            
-        except Exception as e:
-            print(e)
-            return False
-        finally:
-            cv2.destroyAllWindows()
 
-        
-    def initialize(self):
-        if app.application_state.get_state() != app.application_state.ApplicationState.LOADING :
-            print("This action cannot be done ")
+    def __init__(self, mode: GesturaMode) -> None:
+        if not isinstance(mode, GesturaMode):
+            raise TypeError("Mode should be GesturaMode")
+
+        self.mode = mode
+        self.lifecycle_manager = lifecycle.ApplicationLifecycle()
+        self.module_manager = module_loader.ModuleLoader()
+        self.plugin_config = None
+        self.plugin_manager = None
+        self.modules: dict[str, BaseModule] = {}
+        self.frame_processor = None
+        self.vision_engine = None
+
+
+    def _initialize_plugin_system(self) -> None:
+        project_root = Path(__file__).resolve().parents[1]
+
+        config = PluginConfig(project_root / "config" / "plugins.yaml")
+        config.load()
+
+        registry = PluginRegistry()
+        discovery = PluginDiscovery(project_root / "plugins" / "manifests")
+        resolver = DependencyResolver(registry)
+        loader = PluginLoader(1)
+        manager = PluginManager(registry, discovery, resolver, loader)
+
+        manager.discover_plugins()
+
+        self.plugin_config = config
+        self.plugin_manager = manager
+
+
+    def _prepare_loading_plan(self) -> tuple[dict[str, Callable[[], BaseModule]], dict[str, tuple[str, ...]]]:
+
+        if self.plugin_config is None or self.plugin_manager is None:
+            raise RuntimeError("Plugin system is not initialized")
+
+        if not self.plugin_config.is_mode_enabled(self.mode):
+            raise ValueError(f"Mode {self.mode.name} is disabled")
+
+        required_plugins = self.plugin_config.get_required_plugins(self.mode)
+        resolved_plugins = self.plugin_manager.resolve_plugins(required_plugins)
+
+        for plugin_id in resolved_plugins:
+            if not self.plugin_config.is_plugin_enabled(plugin_id):
+                raise ValueError(f"Plugin {plugin_id} is disabled or unconfigured")
+
+        dependencies: dict[str, tuple[str, ...]] = {}
+
+        for plugin_id in resolved_plugins:
+            metadata = self.plugin_manager.get_plugin(plugin_id)
+            dependencies[plugin_id] = metadata.dependencies
+
+        factories = self.plugin_manager.prepare_plugins(required_plugins)
+
+        return factories, dependencies
+
+
+    def _initialize_runtime(self) -> None:
+
+        if self.mode not in (GesturaMode.HAND_GESTURE, GesturaMode.VIRTUAL_MOUSE):
+            raise ValueError(f"Runtime for {self.mode.name} is not implemented")
+
+        from core.frame_processor import FrameProcessor
+        from core.vision_engine import VisionEngine
+        from hand.landmark_tracker import LandmarkTracker
+
+        camera = self.module_manager.get_loaded_module("camera")
+        hand_detector = self.module_manager.get_loaded_module("hand")
+        overlay = self.module_manager.get_loaded_module("overlay")
+
+        landmark_tracker = LandmarkTracker()
+        cursor_controller = None
+
+        if self.mode is GesturaMode.VIRTUAL_MOUSE:
+            from mouse.cursor_controller import CursorMovement
+            cursor_controller = CursorMovement()
+
+        frame_processor = FrameProcessor(self.mode, hand_detector, landmark_tracker, cursor_controller, overlay)
+        vision_engine = VisionEngine(camera, frame_processor, overlay)
+
+        self.frame_processor = frame_processor
+        self.vision_engine = vision_engine
+
+
+    def initialize(self) -> bool:
+
+        if get_state() is not ApplicationState.LOADING:
+            print("Application is not in loading state")
             return False
-        print("Wait for making some prep...")
-        
+
+        if self.module_manager.has_loaded_modules():
+            print("Previous module instances are still retained")
+            return False
+
+        if self.mode not in (GesturaMode.HAND_GESTURE, GesturaMode.VIRTUAL_MOUSE):
+            print(f"Runtime for {self.mode.name} is not implemented")
+            return False
+
         try:
-            self.require_module = self.module_manager.get_required_modules(self.mode)
-            loadModule = self.module_manager.load_modules(self.require_module)
+            self._initialize_plugin_system()
+
+            factories, dependencies = self._prepare_loading_plan()
+
+            loaded_modules = self.module_manager.load_modules(factories, dependencies)
+
+            if loaded_modules is None:
+                raise RuntimeError("Module loading failed")
+
+            self.modules = loaded_modules
+
+            self._initialize_runtime()
+
+            print("Application initialized successfully")
+            return True
+
         except Exception as e:
-            print(e)
+            print(f"Application initialization failed: {e}")
+
+            self.cleanup()
+
             return False
-              
-        if loadModule is None:
-            print("Fail")
+
+
+    def start(self) -> bool:
+
+        if self.module_manager.has_loaded_modules():
+            print("Previous module resources are still retained")
             return False
-        self.modules = loadModule
-        
-        return True
-        
-    
-    def start(self):
+
         print("Gestura is starting its loading phase...")
 
-        start_result = self.lifecycle_manager.start()
+        if not self.lifecycle_manager.start():
+            print("Failed to start application lifecycle")
+            return False
 
-        if not start_result:
-            print("Failed to start Gestura.")
+        run_result = False
+
+        try:
+            if not self.initialize():
+                raise RuntimeError("Application initialization failed")
+
+            if not self.lifecycle_manager.activate():
+                raise RuntimeError("Application activation failed")
+
+            print(f"Application state: {get_state()}")
+
+            run_result = self.run()
+
+        except Exception as e:
+            print(f"Application startup failed: {e}")
+
+        finally:
+            stop_result = self.stop()
+
+        return run_result is True and stop_result is True
+
+
+    def run(self) -> bool:
+
+        if get_state() is not ApplicationState.ACTIVE:
+            print("Application is not active")
+            return False
+
+        if self.vision_engine is None:
+            print("VisionEngine is not initialized")
             return False
 
         try:
-            # Initialize required modules
-            init_result = self.initialize()
+            return self.vision_engine.start() is True
 
-            if not init_result:
-                raise RuntimeError("Module initialization failed.")
+        except Exception as e:
+            print(f"VisionEngine execution failed: {e}")
+            return False
 
-            # Activate the application
-            activation_result = self.lifecycle_manager.activate()
 
-            if not activation_result:
-                raise RuntimeError("Application activation failed.")
+    def cleanup(self) -> bool:
 
-            print(f"State is {app.application_state.get_state()}")
+        try:
+            if self.vision_engine is not None:
+                if self.vision_engine.is_running():
+                    self.vision_engine.stop()
+                    print("Cleanup deferred until VisionEngine exits")
+                    return False
 
-            # Start processing
-            self.run()
+            self.vision_engine = None
+            self.frame_processor = None
 
+            cleanup_result = self.module_manager.unload_modules()
+
+            self.modules = self.module_manager.get_loaded_modules()
+
+            if cleanup_result is not True:
+                print("Some module resources could not be released")
+                return False
+
+            self.plugin_manager = None
+            self.plugin_config = None
+
+            print("Application resources released successfully")
             return True
 
         except Exception as e:
-            print(f"Gestura startup failed: {e}")
-
-            cleanup_result = self.cleanup()
-
-            if cleanup_result:
-                self.lifecycle_manager.stop()
-            else:
-                print("Resource cleanup failed.")
-
+            self.modules = self.module_manager.get_loaded_modules()
+            print(f"Application cleanup failed: {e}")
             return False
-    
-    def stop(self):
-        application_state = app.application_state.get_state()
 
-        if (
-            application_state == app.application_state.ApplicationState.CLOSED
-            and not self.modules
-            and not self.module_manager.loaded_modules
-            and not self.running
-        ):
-            return True
+
+    def stop(self) -> bool:
 
         try:
-            self.running = False
+            if self.vision_engine is not None:
+                if self.vision_engine.is_running():
+                    self.vision_engine.stop()
+                    print("VisionEngine stop requested")
+                    return False
 
-            cleanup_result = self.cleanup()
-
-            if not cleanup_result:
-                print("Resource cleanup failed.")
+            if not self.cleanup():
+                print("Application cleanup failed")
                 return False
 
-            if app.application_state.get_state() == app.application_state.ApplicationState.CLOSED:
+            if get_state() is ApplicationState.CLOSED:
                 return True
 
-            return self.lifecycle_manager.stop()
+            if not self.lifecycle_manager.stop():
+                print("Failed to stop application lifecycle")
+                return False
+
+            print("Gestura stopped successfully")
+            return True
 
         except Exception as e:
             print(f"Failed to stop Gestura: {e}")
-            return False   
-            
-      
-  
-   
-    def run(self):
-        self.running = True
-        if app.application_state.get_state() != app.application_state.ApplicationState.ACTIVE:
             return False
-        try:
-            cam = self.modules["camera"]
-            self.get_screen_size()
-            cv2.namedWindow("My Window", cv2.WINDOW_NORMAL)
-            
-            while self.running :
-                status = app.application_state.get_state()
-                if status != app.application_state.ApplicationState.ACTIVE:
-                    break
-                
-                ret, frame = cam.read()
 
-                if ret is False:
-                    return False
 
-                frame = cv2.flip(frame, 1)
-
-                self.modules.get("hand").detect(frame)
-    
-                self.result = self.modules.get("hand").get_result()
-
-                self.get_hand = self.result.multi_hand_landmarks
-
-                self.draw = self.modules.get("hand").mp_drawing
-
-                if self.get_hand is not None:
-                    h, w, c = frame.shape
-
-                    for i, hand_landmarks in enumerate(self.get_hand):
-
-                        self.get_hand_position(i, hand_landmarks)
-
-                        self.calculate_mouse_position()
-
-                        self.move_mouse()
-
-                        self.draw_hand(
-                            frame,
-                            hand_landmarks,
-                            h,
-                            w
-                        )
-
-                
-                cv2.imshow("My Window", frame)
-
-                if cv2.waitKey(1) & 0xFF in [ord("q"), ord("Q")]:
-                    break
-            return True
-                
-        except Exception as e:
-            print(e)
-            return False
-        finally:
-            self.running = False
-
+    @property
+    def running(self) -> bool:
+        return self.vision_engine is not None and self.vision_engine.is_running()
