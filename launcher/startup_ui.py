@@ -220,11 +220,20 @@ class StartupUI(QMainWindow):
         self.mode_combo = QComboBox()
 
         self.mode_combo.addItem("Hand Gesture", GesturaMode.HAND_GESTURE)
-        self.mode_combo.addItem("Eye Gaze", GesturaMode.EYE_GAZE)
+        self.mode_combo.addItem("Eye Gaze (Coming Soon)", GesturaMode.EYE_GAZE)
         self.mode_combo.addItem("Virtual Mouse", GesturaMode.VIRTUAL_MOUSE)
-        self.mode_combo.addItem("Smart Screen", GesturaMode.SMART_SCREEN)
-        self.mode_combo.addItem("Gesture Command", GesturaMode.GESTURE_COMMAND)
-        self.mode_combo.addItem("Combined", GesturaMode.COMBINED)
+        self.mode_combo.addItem("Smart Screen (Coming Soon)", GesturaMode.SMART_SCREEN)
+        self.mode_combo.addItem("Gesture Command (Coming Soon)", GesturaMode.GESTURE_COMMAND)
+        self.mode_combo.addItem("Combined (Coming Soon)", GesturaMode.COMBINED)
+
+        self.supported_modes = {
+            GesturaMode.HAND_GESTURE,
+            GesturaMode.VIRTUAL_MOUSE,
+        }
+
+        for index in range(self.mode_combo.count()):
+            if self.mode_combo.itemData(index) not in self.supported_modes:
+                self.mode_combo.model().item(index).setEnabled(False)
 
         self.mode_combo.setFixedSize(400, 50)
 
@@ -421,16 +430,24 @@ class StartupUI(QMainWindow):
 
     def start_gestura(self):
         selected_mode = self.mode_combo.currentData()
-        print(f"Starting Gestura with mode: {selected_mode.name}")
+
+        if not isinstance(selected_mode, GesturaMode):
+            return
+
+        if selected_mode not in self.supported_modes:
+            return
+
         self.start_requested.emit(selected_mode)
-        self.close()
 
     def pause_gestura(self):
-        print("Pausing Gestura....")
         self.pause_requested.emit()
-        self.close()
 
     def show_startup(self):
         self.show()
         self.raise_()
         self.activateWindow()
+
+    def closeEvent(self, event):
+        event.ignore()
+        self.hide()
+        self.pause_requested.emit()

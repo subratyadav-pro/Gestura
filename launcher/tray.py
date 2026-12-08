@@ -1,70 +1,137 @@
-"""System-tray integration."""
+"""System tray integration for Gestura."""
 
 from pathlib import Path
 
 from PySide6.QtWidgets import QSystemTrayIcon, QMenu
-from PySide6.QtGui import QAction, QIcon, QPixmap, QCursor
+from PySide6.QtGui import QAction, QIcon
+
+from app.runtime_state import RuntimeState
 
 
 class GesturaTray:
 
-    def __init__(self, open_callback, quit_callback, mode):
-
-        self.open_callback = open_callback
-        self.quit_callback = quit_callback
-        self.mode = mode
+    def __init__(
+        self,
+        open_callback,
+        pause_callback,
+        resume_callback,
+        retry_callback,
+        quit_callback
+    ):
 
         self.assets_dir = Path(__file__).resolve().parent / "assets"
 
-        self.tray = QSystemTrayIcon()
-
         logo_path = self.assets_dir / "gestura_logo.png"
-        pixmap = QPixmap(str(logo_path))
 
-        if not pixmap.isNull():
-            self.tray.setIcon(QIcon(pixmap))
-        else:
-            print("Error: could not load:", logo_path)
+        self.tray = QSystemTrayIcon(QIcon(str(logo_path)))
+        self.tray.setToolTip("Gestura")
 
         self.menu = QMenu()
 
-        self.open_action = QAction("Open Gestura")
-        self.open_action.triggered.connect(self.open_gestura)
+        self.status_action = QAction("Status: Ready", self.menu)
+        self.status_action.setEnabled(False)
 
-        self.quit_action = QAction("Exit Gestura")
-        self.quit_action.triggered.connect(self.quit_gestura)
+        self.open_action = QAction("Open Gestura", self.menu)
+        self.pause_action = QAction("Pause Gestura", self.menu)
+        self.resume_action = QAction("Resume Gestura", self.menu)
+        self.retry_action = QAction("Retry Cleanup", self.menu)
+        self.quit_action = QAction("Exit Gestura", self.menu)
+
+        self.open_action.triggered.connect(open_callback)
+        self.pause_action.triggered.connect(pause_callback)
+        self.resume_action.triggered.connect(resume_callback)
+        self.retry_action.triggered.connect(retry_callback)
+        self.quit_action.triggered.connect(quit_callback)
+
+        self.menu.addAction(self.status_action)
+        self.menu.addSeparator()
 
         self.menu.addAction(self.open_action)
+        self.menu.addAction(self.pause_action)
+        self.menu.addAction(self.resume_action)
+        self.menu.addAction(self.retry_action)
+
         self.menu.addSeparator()
         self.menu.addAction(self.quit_action)
 
         self.tray.setContextMenu(self.menu)
-        print("Context menu attached:", self.tray.contextMenu())
 
+        self.tray.activated.connect(
+            self._on_tray_activated
+        )
+
+        self.open_callback = open_callback
+
+        self.update_state(RuntimeState.IDLE)
         self.tray.show()
-        print("Tray visible:", self.tray.isVisible())
 
-        self.tray.activated.connect(self.tray_activated)
 
-    def tray_activated(self, reason):
-        print("TRAY ACTIVATED:", reason)
+    def _on_tray_activated(self, reason):
 
-        if reason == QSystemTrayIcon.ActivationReason.Context:
-            self.menu.popup(QCursor.pos())
+        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
 
-    def open_gestura(self):
-        if self.mode is None:
-            print("Open Gestura clicked")
-            self.menu.close()
-            self.open_callback()
-        else:
-            print(f"Open Gestura clicked with mode: {self.mode.name}")
-            self.menu.close()
-            self.open_callback(self.mode)
+            if self.open_action.isEnabled():
+                self.open_callback()
 
-    def quit_gestura(self):
-        print("Exit Gestura clicked")
-        self.menu.close()
+
+    def update_state(
+        self,
+        state: RuntimeState,
+        can_resume: bool = False,
+        exiting: bool = False
+    ):
+
+        self.status_action.setText(
+            f"Status: {state.name.replace('_', ' ').title()}"
+        )
+
+        self.tray.setToolTip(
+            f"Gestura - {state.name}"
+        )
+
+        self.open_action.setEnabled(
+            state is RuntimeState.IDLE and not exiting
+        )
+
+        self.pause_action.setEnabled(
+            state in (
+                RuntimeState.STARTING,
+                RuntimeState.RUNNING
+            ) and not exiting
+        )
+
+        self.resume_action.setEnabled(
+            state is RuntimeState.IDLE
+            and can_resume
+            and not exiting
+        )
+
+        self.retry_action.setVisible(
+            state is RuntimeState.CLEANUP_FAILED
+        )
+
+        self.retry_action.setEnabled(
+            state is RuntimeState.CLEANUP_FAILED
+        )
+
+        self.quit_action.setEnabled(
+            not exiting and state is not RuntimeState.FAILED
+        )
+
+
+    def show(self):
+        self.tray.show()
+
+
+    def hide(self):
         self.tray.hide()
-        self.quit_callback()
-        
+
+
+    def notify(self, title: str, message: str):
+
+        self.tray.showMessage(
+            title,
+            message,
+            QSystemTrayIcon.MessageIcon.Information,
+            3000
+        )

@@ -1,0 +1,58 @@
+plugin_id: hand
+name: Hand Detector
+version: "1.0.0"
+api_version: 1
+entry_point: "hand.hand_detector:HandDetector"
+description: Provides real-time hand detection and landmark tracking.
+
+dependencies: []
+
+capabilities:
+  - hand_detection
+  - hand_landmarks
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# name: hand
+# version: "1.0.0"
+# description: "MediaPipe hand detection and landmark tracking plugin."
+# entry_point: "hand.hand_detector:HandDetector"
+# category: "vision"
+# enabled: true
+# dependencies:
+#   - camera
+# modes:
+#   - HAND_GESTURE
+#   - VIRTUAL_MOUSE
+#   - GESTURE_COMMAND
+#   - COMBINED
+# config:
+#   max_num_hands: 2
+#   min_detection_confidence: 0.7
+#   min_tracking_confidence: 0.5

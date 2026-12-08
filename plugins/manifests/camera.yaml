@@ -1,0 +1,55 @@
+plugin_id: camera
+name: Camera Module
+version: "1.0.0"
+api_version: 1
+entry_point: "core.camera:CameraModule"
+description: Provides real-time camera frame capture.
+
+dependencies: []
+
+capabilities:
+  - frame_capture
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# name: camera
+# version: "1.0.0"
+# description: "Webcam capture and frame acquisition plugin."
+# entry_point: "core.camera:CameraModule"
+# category: "core"
+# enabled: true
+# dependencies: []
+# modes:
+#   - HAND_GESTURE
+#   - EYE_GAZE
+#   - VIRTUAL_MOUSE
+#   - SMART_SCREEN
+#   - GESTURE_COMMAND
+#   - COMBINED
+# config:
+#   device_index: 0
+#   frame_width: 1280
+#   frame_height: 720

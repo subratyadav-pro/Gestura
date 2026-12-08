@@ -1,0 +1,80 @@
+schema_version: 1
+
+plugins:
+  camera:
+    enabled: true
+
+  hand:
+    enabled: true
+
+  overlay:
+    enabled: true
+
+modes:
+  HAND_GESTURE:
+    enabled: true
+    plugins:
+      - camera
+      - hand
+      - overlay
+
+  VIRTUAL_MOUSE:
+    enabled: true
+    plugins:
+      - camera
+      - hand
+      - overlay
+
+  EYE_GAZE:
+    enabled: false
+    plugins: []
+
+  SMART_SCREEN:
+    enabled: false
+    plugins: []
+
+  GESTURE_COMMAND:
+    enabled: false
+    plugins: []
+
+  COMBINED:
+    enabled: false
+    plugins: []
+    
+
+# manifests_dir: "plugins/manifests"
+# auto_discover: true
+# strict_dependencies: true
+
+# enabled_plugins:
+#   - camera
+#   - hand
+#   - overlay
+
+# disabled_plugins: []
+
+# mode_plugins:
+#   HAND_GESTURE:
+#     - camera
+#     - hand
+#     - overlay
+#   VIRTUAL_MOUSE:
+#     - camera
+#     - hand
+#     - overlay
+#   GESTURE_COMMAND:
+#     - camera
+#     - hand
+#     - overlay
+#   EYE_GAZE:
+#     - camera
+#     - overlay
+#   SMART_SCREEN:
+#     - camera
+#     - overlay
+#   COMBINED:
+#     - camera
+#     - hand
+#     - overlay
+
+# overrides: {}
